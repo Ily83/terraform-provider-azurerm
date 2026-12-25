@@ -6,12 +6,15 @@ class serviceDetails(name: String, displayName: String, environment: String, vcs
     val environment = environment
     val vcsRootId = vcsRootId
 
-    fun buildConfiguration(providerName : String, nightlyTestsEnabled: Boolean, startHour: Int, parallelism: Int, daysOfWeek: String, daysOfMonth: String, timeout: Int, disableTriggers: Boolean, runWithBetaVersion: Boolean) : BuildType {
+    fun buildConfiguration(providerName : String, nightlyTestsEnabled: Boolean, parallelism: Int, maxConcurrentBuilds: Int, maxConcurrentBuildsPerBranch: Int, daysOfWeek: String, daysOfMonth: String, timeout: Int, disableTriggers: Boolean, runWithBetaVersion: Boolean) : BuildType {
         return BuildType {
             // TC needs a consistent ID for dynamically generated packages
             id(uniqueID(providerName, runWithBetaVersion))
 
             name = "%s - Acceptance Tests".format(displayName)
+
+            maxRunningBuilds = maxConcurrentBuilds
+            maxRunningBuildsPerBranch = "*:%d".format(maxConcurrentBuildsPerBranch)
 
             vcs {
                 root(rootId = AbsoluteId(vcsRootId))
@@ -23,8 +26,9 @@ class serviceDetails(name: String, displayName: String, environment: String, vcs
                 SetBuildStartTime()
                 ConfigureGoEnv()
                 DownloadTerraformBinary()
-                RunAcceptanceTests(packageName)
-                PostTestResultsToGitHubPullRequest()
+                DownloadTerraformProviders()
+                PrepareGoCache()
+                RunAcceptanceTests()
             }
 
             failureConditions {
@@ -34,19 +38,22 @@ class serviceDetails(name: String, displayName: String, environment: String, vcs
 
             features {
                 Golang()
-                BuildCacheFeature()
             }
 
             params {
                 TerraformAcceptanceTestParameters(parallelism, "TestAcc", timeout)
                 TerraformAcceptanceTestsFlag()
                 TerraformCoreBinaryTesting()
+                TerraformProviderMirror()
                 TerraformShouldPanicForSchemaErrors()
                 ReadOnlySettings()
                 WorkingDirectory(packageName)
                 GoCache()
                 BuildStartTime()
                 text("DAYS_OF_WEEK", daysOfWeek)
+                text("DISABLE_TRIGGERS", disableTriggers.toString())
+                scriptVariable("DAYS_OF_WEEK")
+                scriptVariable("DISABLE_TRIGGERS")
                 text("env.SCHEDULE_MATCHES", "true")
                 text("env.IS_NIGHTLY_RUN", "false")
             }

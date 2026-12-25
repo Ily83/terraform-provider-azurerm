@@ -19,13 +19,12 @@ class pullRequest(displayName: String, environment: String, vcsRootId : String) 
             }
 
             steps {
-                var packageName = "\"%SERVICES%\""
-
                 SetBuildStartTime()
                 ConfigureGoEnv()
                 DownloadTerraformBinary()
-                RunAcceptanceTestsForPullRequest(packageName)
-                PostTestResultsToGitHubPullRequest()
+                DownloadTerraformProviders()
+                PrepareGoCache()
+                RunAcceptanceTestsForPullRequest()
             }
 
             failureConditions {
@@ -34,7 +33,6 @@ class pullRequest(displayName: String, environment: String, vcsRootId : String) 
 
             features {
                 Golang()
-                BuildCacheFeature()
             }
 
             params {
@@ -42,11 +40,14 @@ class pullRequest(displayName: String, environment: String, vcsRootId : String) 
                 TerraformAcceptanceTestsFlag()
                 TerraformShouldPanicForSchemaErrors()
                 TerraformCoreBinaryTesting()
+                TerraformProviderMirror()
                 ReadOnlySettings()
                 GoCache()
                 BuildStartTime()
 
                 text("SERVICES", "portal")
+                WorkingDirectory("%SERVICES%")
+                text("env.SCHEDULE_MATCHES", "true")
             }
         }
     }
